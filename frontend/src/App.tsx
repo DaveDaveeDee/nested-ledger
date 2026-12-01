@@ -1,122 +1,158 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import type { Account, AccountTreeNode } from './types'
+import { fetchAccounts, ApiError } from './services/api'
+import { buildAccountTree } from './utils/tree'
+import { Header } from './components/layout/Header'
+import { AccountTree } from './components/accounts/AccountTree'
+import { CreateAccountForm } from './components/accounts/CreateAccountForm'
+import { LedgerEntryForm } from './components/ledger/LedgerEntryForm'
+import { LedgerEntryList } from './components/ledger/LedgerEntryList'
 import './App.css'
 
 function App() {
-  const [count, setCount] = useState(0)
+    const [accounts, setAccounts] = useState<Account[]>([])
+    const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
+    const [loading, setLoading] = useState<boolean>(true)
+    const [error, setError] = useState<string | null>(null)
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false)
+    const [entriesRefreshTrigger, setEntriesRefreshTrigger] = useState<number>(0)
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    const loadAccounts = useCallback(async () => {
+        setLoading(true)
+        setError(null)
+        try {
+            const data = await fetchAccounts()
+            setAccounts(data)
+        } catch (err) {
+            if (err instanceof ApiError) {
+                setError(err.message)
+            } else {
+                setError('Failed to fetch accounts from the server.')
+            }
+        } finally {
+            setLoading(false)
+        }
+    }, [])
 
-      <div className="ticks"></div>
+    useEffect(() => {
+        let ignore = false
+        const run = async () => {
+            setLoading(true)
+            setError(null)
+            try {
+                const data = await fetchAccounts()
+                if (!ignore) {
+                    setAccounts(data)
+                }
+            } catch (err) {
+                if (!ignore) {
+                    setError(err instanceof ApiError ? err.message : 'Failed to fetch accounts from the server.')
+                }
+            } finally {
+                if (!ignore) {
+                    setLoading(false)
+                }
+            }
+        }
+        void run()
+        return () => {
+            ignore = true
+        }
+    }, [])
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+    const tree = useMemo(() => buildAccountTree(accounts), [accounts])
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    // Derive effective selection (user selected or fallback to first tree node)
+    const effectiveSelectedId = selectedAccountId ?? (tree.length > 0 ? tree[0].id : null)
+
+    // Find the currently selected node in the constructed tree
+    const selectedNode: AccountTreeNode | null = useMemo(() => {
+        if (!effectiveSelectedId) return null
+        const findNode = (nodes: AccountTreeNode[]): AccountTreeNode | null => {
+            for (const n of nodes) {
+                if (n.id === effectiveSelectedId) return n
+                if (n.subAccounts.length > 0) {
+                    const found = findNode(n.subAccounts)
+                    if (found) return found
+                }
+            }
+            return null
+        }
+        return findNode(tree)
+    }, [tree, effectiveSelectedId])
+
+    const handleSelectAccount = (node: AccountTreeNode) => {
+        setSelectedAccountId(node.id)
+    }
+
+    const handleAccountCreated = async (created: Account) => {
+        setIsCreateModalOpen(false)
+        await loadAccounts()
+        setSelectedAccountId(created.id)
+    }
+
+    const handleEntryCreated = async () => {
+        // Trigger entry list update
+        setEntriesRefreshTrigger((prev) => prev + 1)
+        // Refresh account list to reflect updated balance in tree
+        await loadAccounts()
+    }
+
+    return (
+        <div className="app-container">
+            <Header onOpenCreateAccount={() => setIsCreateModalOpen(true)} />
+
+            <main className="app-main">
+                <div className="dashboard-layout">
+                    <section className="tree-column" aria-label="Chart of Accounts">
+                        <AccountTree
+                            tree={tree}
+                            selectedAccountId={effectiveSelectedId}
+                            loading={loading}
+                            error={error}
+                            onSelectAccount={handleSelectAccount}
+                            onRefresh={loadAccounts}
+                            onOpenCreateAccount={() => setIsCreateModalOpen(true)}
+                        />
+                    </section>
+
+                    <section className="details-column" aria-label="Account Details and Ledger">
+                        {selectedNode ? (
+                            <>
+                                <LedgerEntryForm
+                                    key={`form-${selectedNode.id}`}
+                                    account={selectedNode}
+                                    onEntryCreated={handleEntryCreated}
+                                />
+                                <LedgerEntryList
+                                    account={selectedNode}
+                                    refreshTrigger={entriesRefreshTrigger}
+                                />
+                            </>
+                        ) : (
+                            <div className="card">
+                                <div className="state-empty">
+                                    <p className="empty-title">Select an Account</p>
+                                    <p className="empty-subtitle">
+                                        Select an account from the tree to view its ledger entries and post new transactions.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </section>
+                </div>
+            </main>
+
+            {isCreateModalOpen && (
+                <CreateAccountForm
+                    accounts={accounts}
+                    initialParentId={effectiveSelectedId}
+                    onClose={() => setIsCreateModalOpen(false)}
+                    onAccountCreated={handleAccountCreated}
+                />
+            )}
+        </div>
+    )
 }
 
 export default App
