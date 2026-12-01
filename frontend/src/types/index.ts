@@ -3,6 +3,7 @@ export interface Account {
     code: string
     name: string
     parentId: string | null
+    archivedAt?: string | null
     balance: number // in integer öre
     createdAt: string
     parent?: Account | null
@@ -43,6 +44,10 @@ export interface CreateAccountInput {
     code: string
     name: string
     parentId?: string | null
+}
+
+export interface MoveAccountInput {
+    parentId: string | null
 }
 
 export interface CreateLedgerEntryInput {

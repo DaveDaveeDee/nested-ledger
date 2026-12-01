@@ -77,6 +77,10 @@ export const createLedgerEntry = async (accountId: string, data: CreateLedgerEnt
             throw new NotFoundError(`Account with ID '${accountId}' not found`)
         }
 
+        if (account.archivedAt) {
+            throw new BadRequestError(`Cannot add ledger entries to account '${accountId}' because it is archived`)
+        }
+
         if (account.children.length > 0) {
             throw new BadRequestError(`Cannot add ledger entries to account '${accountId}' because it has child accounts`)
         }

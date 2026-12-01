@@ -4,7 +4,9 @@ import { fetchAccounts, ApiError } from './services/api'
 import { buildAccountTree } from './utils/tree'
 import { Header } from './components/layout/Header'
 import { AccountTree } from './components/accounts/AccountTree'
+import { AccountHeader } from './components/accounts/AccountHeader'
 import { CreateAccountForm } from './components/accounts/CreateAccountForm'
+import { MoveAccountForm } from './components/accounts/MoveAccountForm'
 import { LedgerEntryForm } from './components/ledger/LedgerEntryForm'
 import { LedgerEntryList } from './components/ledger/LedgerEntryList'
 import './App.css'
@@ -15,6 +17,7 @@ function App() {
     const [loading, setLoading] = useState<boolean>(true)
     const [error, setError] = useState<string | null>(null)
     const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false)
+    const [isMoveModalOpen, setIsMoveModalOpen] = useState<boolean>(false)
     const [entriesRefreshTrigger, setEntriesRefreshTrigger] = useState<number>(0)
 
     const loadAccounts = useCallback(async () => {
@@ -91,6 +94,16 @@ function App() {
         setSelectedAccountId(created.id)
     }
 
+    const handleAccountMoved = async (moved: Account) => {
+        setIsMoveModalOpen(false)
+        await loadAccounts()
+        setSelectedAccountId(moved.id)
+    }
+
+    const handleAccountUpdated = async () => {
+        await loadAccounts()
+    }
+
     const handleEntryCreated = async () => {
         // Trigger entry list update
         setEntriesRefreshTrigger((prev) => prev + 1)
@@ -119,6 +132,11 @@ function App() {
                     <section className="details-column" aria-label="Account Details and Ledger">
                         {selectedNode ? (
                             <>
+                                <AccountHeader
+                                    account={selectedNode}
+                                    onOpenMoveModal={() => setIsMoveModalOpen(true)}
+                                    onAccountUpdated={handleAccountUpdated}
+                                />
                                 <LedgerEntryForm
                                     key={`form-${selectedNode.id}`}
                                     account={selectedNode}
@@ -149,6 +167,15 @@ function App() {
                     initialParentId={effectiveSelectedId}
                     onClose={() => setIsCreateModalOpen(false)}
                     onAccountCreated={handleAccountCreated}
+                />
+            )}
+
+            {isMoveModalOpen && selectedNode && (
+                <MoveAccountForm
+                    account={selectedNode}
+                    accounts={accounts}
+                    onClose={() => setIsMoveModalOpen(false)}
+                    onAccountMoved={handleAccountMoved}
                 />
             )}
         </div>

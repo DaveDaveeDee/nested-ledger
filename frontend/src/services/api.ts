@@ -79,6 +79,54 @@ export const createAccount = async (input: CreateAccountInput): Promise<Account>
     }
 }
 
+export const archiveAccount = async (id: string): Promise<Account> => {
+    try {
+        const response = await fetch(`/api/accounts/${encodeURIComponent(id)}/archive`, {
+            method: 'POST',
+        })
+        return await handleResponse<Account>(response)
+    } catch (err) {
+        if (err instanceof ApiError) {
+            throw err
+        }
+        throw new ApiError('Unable to connect to the server. Please check your network connection.')
+    }
+}
+
+export const restoreAccount = async (id: string): Promise<Account> => {
+    try {
+        const response = await fetch(`/api/accounts/${encodeURIComponent(id)}/restore`, {
+            method: 'POST',
+        })
+        return await handleResponse<Account>(response)
+    } catch (err) {
+        if (err instanceof ApiError) {
+            throw err
+        }
+        throw new ApiError('Unable to connect to the server. Please check your network connection.')
+    }
+}
+
+export const moveAccount = async (id: string, parentId: string | null): Promise<Account> => {
+    try {
+        const response = await fetch(`/api/accounts/${encodeURIComponent(id)}/move`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                parentId,
+            }),
+        })
+        return await handleResponse<Account>(response)
+    } catch (err) {
+        if (err instanceof ApiError) {
+            throw err
+        }
+        throw new ApiError('Unable to connect to the server. Please check your network connection.')
+    }
+}
+
 export const fetchLedgerEntries = async (accountId: string): Promise<LedgerEntry[]> => {
     try {
         const response = await fetch(`/api/accounts/${encodeURIComponent(accountId)}/entries`)

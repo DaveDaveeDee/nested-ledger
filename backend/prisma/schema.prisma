@@ -8,14 +8,15 @@ datasource db {
 }
 
 model Account {
-  id        String        @id @default(cuid())
-  code      String        @unique
-  name      String
-  parentId  String?
-  parent    Account?      @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children  Account[]     @relation("AccountHierarchy")
-  entries   LedgerEntry[]
-  createdAt DateTime      @default(now())
+  id         String        @id @default(cuid())
+  code       String        @unique
+  name       String
+  parentId   String?
+  archivedAt DateTime?
+  parent     Account?      @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children   Account[]     @relation("AccountHierarchy")
+  entries    LedgerEntry[]
+  createdAt  DateTime      @default(now())
 
   @@index([parentId])
 }

@@ -226,5 +226,65 @@ describe('Balance Aggregation', () => {
             expect(mapByCode.get('1111')).toBe(150000)
             expect(mapByCode.get('1112')).toBe(300000)
         })
+
+        it('should continue to aggregate balances from archived accounts into parent accounts', async () => {
+            const parent = await prisma.account.create({
+                data: { code: '1000', name: 'Assets' },
+            })
+            const archivedChild = await prisma.account.create({
+                data: { code: '1100', name: 'Archived Branch', parentId: parent.id, archivedAt: new Date() },
+            })
+            const activeChild = await prisma.account.create({
+                data: { code: '1200', name: 'Active Branch', parentId: parent.id },
+            })
+
+            await prisma.ledgerEntry.create({
+                data: { accountId: archivedChild.id, amount: 25000, description: 'Past revenue' },
+            })
+            await prisma.ledgerEntry.create({
+                data: { accountId: activeChild.id, amount: 15000, description: 'Current revenue' },
+            })
+
+            const parentRes = await fetch(`${baseUrl}/api/accounts/${parent.id}`)
+            const parentJson = await parentRes.json()
+
+            expect(parentRes.status).toBe(200)
+            expect(parentJson.data.balance).toBe(40000) // 25000 + 15000
+        })
+
+        it('should recalculate parent balances dynamically when an account is moved', async () => {
+            const parentA = await prisma.account.create({
+                data: { code: '1000', name: 'Division A' },
+            })
+            const parentB = await prisma.account.create({
+                data: { code: '2000', name: 'Division B' },
+            })
+            const child = await prisma.account.create({
+                data: { code: '1100', name: 'Projects', parentId: parentA.id },
+            })
+
+            await prisma.ledgerEntry.create({
+                data: { accountId: child.id, amount: 90000, description: 'Project funding' },
+            })
+
+            // Initial balances
+            const resA1 = await (await fetch(`${baseUrl}/api/accounts/${parentA.id}`)).json()
+            const resB1 = await (await fetch(`${baseUrl}/api/accounts/${parentB.id}`)).json()
+            expect(resA1.data.balance).toBe(90000)
+            expect(resB1.data.balance).toBe(0)
+
+            // Move child from parent A to parent B
+            await fetch(`${baseUrl}/api/accounts/${child.id}/move`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ parentId: parentB.id }),
+            })
+
+            // Updated balances
+            const resA2 = await (await fetch(`${baseUrl}/api/accounts/${parentA.id}`)).json()
+            const resB2 = await (await fetch(`${baseUrl}/api/accounts/${parentB.id}`)).json()
+            expect(resA2.data.balance).toBe(0)
+            expect(resB2.data.balance).toBe(90000)
+        })
     })
 })

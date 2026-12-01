@@ -12,6 +12,10 @@ export const createAccountSchema = z.object({
     parentId: z.string().cuid('Invalid parent account ID').nullable().optional(),
 })
 
+export const moveAccountSchema = z.object({
+    parentId: z.string().cuid('Invalid parent account ID').nullable(),
+})
+
 export const accountParamsSchema = z.object({
     id: z.string().min(1, 'Account ID is required'),
 })
@@ -36,6 +40,35 @@ router.post(
     '/',
     validate({ body: createAccountSchema }),
     accountController.createAccount
+)
+
+router.post(
+    '/:id/archive',
+    validate({ params: accountParamsSchema }),
+    accountController.archiveAccount
+)
+router.post(
+    '/:id/restore',
+    validate({ params: accountParamsSchema }),
+    accountController.restoreAccount
+)
+
+router.patch(
+    '/:id/move',
+    validate({
+        params: accountParamsSchema,
+        body: moveAccountSchema,
+    }),
+    accountController.moveAccount
+)
+
+router.patch(
+    '/:id',
+    validate({
+        params: accountParamsSchema,
+        body: moveAccountSchema,
+    }),
+    accountController.moveAccount
 )
 
 router.get(
