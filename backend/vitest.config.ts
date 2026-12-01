@@ -6,5 +6,8 @@ export default defineConfig({
         include: ['src/**/*.test.ts'],
         exclude: ['**/node_modules/**', '**/dist/**'],
         fileParallelism: false,
+        env: {
+            DATABASE_URL: 'file:./test.db',
+        },
     },
 })

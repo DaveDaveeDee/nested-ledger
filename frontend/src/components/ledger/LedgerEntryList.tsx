@@ -18,8 +18,7 @@ export const LedgerEntryList: React.FC<LedgerEntryListProps> = ({
     const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
     const requestIdRef = useRef<number>(0)
 
-    const isParent = Boolean(account && account.subAccounts.length > 0)
-    const currentKey = account && !isParent ? `${account.id}:${refreshTrigger}` : null
+    const currentKey = account ? `${account.id}:${refreshTrigger}` : null
 
     const fetchAndStoreEntries = useCallback(
         (accountId: string, requestKey: string) => {
@@ -78,16 +77,16 @@ export const LedgerEntryList: React.FC<LedgerEntryListProps> = ({
     }
 
     const loading = Boolean(currentKey && (settledKey !== currentKey || isRefreshing))
-    const currentEntries = isParent ? [] : entries
+    const currentEntries = entries
 
     return (
         <div className="card ledger-history-card">
             <div className="card-header">
                 <div className="card-header-title">
                     <h3>Ledger History &mdash; {account.code} {account.name}</h3>
-                    {!isParent && <span className="count-pill">{currentEntries.length} entries</span>}
+                    <span className="count-pill">{currentEntries.length} entries</span>
                 </div>
-                {!isParent && (
+                { (
                     <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -99,15 +98,7 @@ export const LedgerEntryList: React.FC<LedgerEntryListProps> = ({
                 )}
             </div>
 
-            {isParent ? (
-                <div className="state-empty">
-                    <p className="empty-title">Parent Account</p>
-                    <p className="empty-subtitle">
-                        This is an aggregation account containing {account.subAccounts.length} sub-account{account.subAccounts.length === 1 ? '' : 's'}.
-                        Its balance ({formatOreToSek(account.balance)}) is dynamically aggregated from its child accounts.
-                    </p>
-                </div>
-            ) : settledKey === currentKey && error ? (
+            {settledKey === currentKey && error ? (
                 <div className="alert alert-error">
                     <span>{error}</span>
                     <button
@@ -135,6 +126,7 @@ export const LedgerEntryList: React.FC<LedgerEntryListProps> = ({
                         <tr>
                             <th>Date & Time</th>
                             <th>Description</th>
+                            <th>Account</th>
                             <th className="text-right">Amount</th>
                         </tr>
                         </thead>
@@ -153,6 +145,9 @@ export const LedgerEntryList: React.FC<LedgerEntryListProps> = ({
                                 <tr key={entry.id}>
                                     <td className="entry-date">{formattedDate}</td>
                                     <td className="entry-desc">{entry.description}</td>
+                                    <td>
+                                        {entry.account ? `${entry.account.code} ${entry.account.name}` : '—'}
+                                    </td>
                                     <td className={`text-right font-mono ${isNegative ? 'balance-negative' : 'balance-positive'}`}>
                                         {formatOreToSek(entry.amount)}
                                     </td>

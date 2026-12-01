@@ -15,8 +15,49 @@ export const getEntriesByAccountId = async (accountId: string) => {
         throw new NotFoundError(`Account with ID '${accountId}' not found`)
     }
 
+    // Fetch account hierarchy
+    const accounts = await prisma.account.findMany({
+        select: {
+            id: true,
+            parentId: true,
+        },
+    })
+
+    // Build parent-to-children lookup
+    const childrenByParent = new Map<string, string[]>()
+
+    for (const item of accounts) {
+        if (item.parentId) {
+            const children = childrenByParent.get(item.parentId) ?? []
+            children.push(item.id)
+            childrenByParent.set(item.parentId, children)
+        }
+    }
+
+    // Collect selected account and all descendants
+    const accountIds = [accountId]
+
+    for (let i = 0; i < accountIds.length; i++) {
+        const children = childrenByParent.get(accountIds[i]) ?? []
+        accountIds.push(...children)
+    }
+
+    // Fetch all entries with their originating account
     return prisma.ledgerEntry.findMany({
-        where: { accountId },
+        where: {
+            accountId: {
+                in: accountIds,
+            },
+        },
+        include: {
+            account: {
+                select: {
+                    id: true,
+                    code: true,
+                    name: true,
+                },
+            },
+        },
         orderBy: {
             createdAt: 'asc',
         },

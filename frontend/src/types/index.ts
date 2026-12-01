@@ -14,12 +14,19 @@ export interface AccountTreeNode extends Account {
     level: number
 }
 
+export interface LedgerEntryAccount {
+    id: string
+    code: string
+    name: string
+}
+
 export interface LedgerEntry {
     id: string
     accountId: string
     amount: number // in integer öre
     description: string
     createdAt: string
+    account?: LedgerEntryAccount
 }
 
 export interface ApiResponse<T> {
