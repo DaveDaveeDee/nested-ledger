@@ -257,7 +257,7 @@ describe('Balance Aggregation', () => {
                 data: { code: '1000', name: 'Division A' },
             })
             const parentB = await prisma.account.create({
-                data: { code: '2000', name: 'Division B' },
+                data: { code: '1200', name: 'Division B' },
             })
             const child = await prisma.account.create({
                 data: { code: '1100', name: 'Projects', parentId: parentA.id },

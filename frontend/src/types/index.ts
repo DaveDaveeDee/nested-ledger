@@ -54,3 +54,40 @@ export interface CreateLedgerEntryInput {
     amount: number // in integer öre
     description: string
 }
+
+export type JournalLineType = 'DEBIT' | 'CREDIT'
+
+export interface JournalLineAccount {
+    id: string
+    code: string
+    name: string
+}
+
+export interface JournalLine {
+    id: string
+    journalEntryId: string
+    accountId: string
+    amount: number // in integer öre
+    type: JournalLineType
+    account?: JournalLineAccount
+}
+
+export interface JournalEntry {
+    id: string
+    description: string
+    transactionDate: string
+    createdAt: string
+    lines: JournalLine[]
+}
+
+export interface CreateJournalLineInput {
+    accountId: string
+    amount: number // in integer öre
+    type: JournalLineType
+}
+
+export interface CreateJournalEntryInput {
+    description: string
+    transactionDate?: string
+    lines: CreateJournalLineInput[]
+}

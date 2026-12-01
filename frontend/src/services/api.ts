@@ -1,4 +1,4 @@
-import type { Account, CreateAccountInput, CreateLedgerEntryInput, LedgerEntry, ApiResponse } from '../types'
+import type { Account, CreateAccountInput, CreateLedgerEntryInput, LedgerEntry, ApiResponse, JournalEntry, CreateJournalEntryInput } from '../types'
 
 export class ApiError extends Error {
     public status?: number
@@ -155,6 +155,53 @@ export const createLedgerEntry = async (
             }),
         })
         return await handleResponse<LedgerEntry>(response)
+    } catch (err) {
+        if (err instanceof ApiError) {
+            throw err
+        }
+        throw new ApiError('Unable to connect to the server. Please check your network connection.')
+    }
+}
+
+export const fetchJournalEntries = async (accountId?: string): Promise<JournalEntry[]> => {
+    try {
+        const url = accountId
+            ? `/api/journal-entries?accountId=${encodeURIComponent(accountId)}`
+            : '/api/journal-entries'
+        const response = await fetch(url)
+        return await handleResponse<JournalEntry[]>(response)
+    } catch (err) {
+        if (err instanceof ApiError) {
+            throw err
+        }
+        throw new ApiError('Unable to connect to the server. Please check your network connection.')
+    }
+}
+
+export const fetchJournalEntryById = async (id: string): Promise<JournalEntry> => {
+    try {
+        const response = await fetch(`/api/journal-entries/${encodeURIComponent(id)}`)
+        return await handleResponse<JournalEntry>(response)
+    } catch (err) {
+        if (err instanceof ApiError) {
+            throw err
+        }
+        throw new ApiError('Unable to connect to the server. Please check your network connection.')
+    }
+}
+
+export const createJournalEntry = async (
+    input: CreateJournalEntryInput
+): Promise<JournalEntry> => {
+    try {
+        const response = await fetch('/api/journal-entries', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(input),
+        })
+        return await handleResponse<JournalEntry>(response)
     } catch (err) {
         if (err instanceof ApiError) {
             throw err

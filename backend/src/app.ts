@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import healthRouter from './routes/health.routes'
 import accountRouter from './routes/account.routes'
+import journalEntryRouter from './routes/journal-entry.routes'
 import { AppError } from './errors/app-error'
 import { Prisma } from '@prisma/client'
 
@@ -14,6 +15,7 @@ app.use(express.json())
 // API routes
 app.use('/api', healthRouter)
 app.use('/api/accounts', accountRouter)
+app.use('/api/journal-entries', journalEntryRouter)
 
 // Handle unknown routes
 app.use((_req, res) => {
