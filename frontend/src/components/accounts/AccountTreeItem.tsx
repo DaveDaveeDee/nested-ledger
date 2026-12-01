@@ -11,21 +11,22 @@ interface AccountTreeItemProps {
 }
 
 export const AccountTreeItem: React.FC<AccountTreeItemProps> = ({
-                                                                    node,
-                                                                    selectedAccountId,
-                                                                    collapsedIds,
-                                                                    onToggleExpand,
-                                                                    onSelectAccount,
-                                                                }) => {
+    node,
+    selectedAccountId,
+    collapsedIds,
+    onToggleExpand,
+    onSelectAccount,
+}) => {
     const hasChildren = node.subAccounts.length > 0
     const isExpanded = !collapsedIds.has(node.id)
     const isSelected = selectedAccountId === node.id
     const isNegative = node.balance < 0
+    const isArchived = Boolean(node.archivedAt)
 
     return (
         <li className="tree-node-wrapper">
             <div
-                className={`tree-node-row ${isSelected ? 'selected' : ''} ${hasChildren ? 'is-parent' : 'is-leaf'}`}
+                className={`tree-node-row ${isSelected ? 'selected' : ''} ${hasChildren ? 'is-parent' : 'is-leaf'} ${isArchived ? 'is-archived' : ''}`}
                 style={{ paddingLeft: `${node.level * 24 + 12}px` }}
             >
                 <div className="tree-node-left">
@@ -55,6 +56,9 @@ export const AccountTreeItem: React.FC<AccountTreeItemProps> = ({
                         <span className={`account-badge ${hasChildren ? 'badge-parent' : 'badge-leaf'}`}>
                             {hasChildren ? 'Parent' : 'Leaf'}
                         </span>
+                        {isArchived && (
+                            <span className="account-badge badge-archived">Archived</span>
+                        )}
                     </button>
                 </div>
 

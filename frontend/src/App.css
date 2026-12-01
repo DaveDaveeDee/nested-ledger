@@ -167,6 +167,17 @@
   border-color: #cbd5e1;
 }
 
+.btn-danger-outline {
+  background-color: transparent;
+  color: var(--color-error);
+  border-color: var(--color-error-border);
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background-color: var(--color-error-bg);
+  border-color: var(--color-error);
+}
+
 .btn-sm {
   padding: 5px 10px;
   font-size: 12px;
@@ -195,6 +206,38 @@
 .account-tree-card {
   display: flex;
   flex-direction: column;
+}
+
+.account-header-card {
+  padding: 16px 20px;
+}
+
+.account-header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.account-header-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.account-title-heading {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-main);
+  margin: 0;
+}
+
+.account-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .tree-container {
@@ -335,6 +378,15 @@
 .badge-leaf {
   background-color: #f1f5f9;
   color: var(--color-text-muted);
+}
+
+.badge-archived {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.tree-node-row.is-archived {
+  opacity: 0.75;
 }
 
 .count-pill {

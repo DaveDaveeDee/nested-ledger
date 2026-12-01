@@ -170,6 +170,61 @@ describe('Ledger Entry API', () => {
             expect(json.status).toBe('error')
             expect(json.message).toContain('child accounts')
         })
+
+        it('should reject new ledger entries on an archived account with 400', async () => {
+            const account = await prisma.account.create({
+                data: {
+                    code: '1000',
+                    name: 'Old Equipment',
+                    archivedAt: new Date(),
+                },
+            })
+
+            const res = await fetch(`${baseUrl}/api/accounts/${account.id}/entries`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    amount: 500,
+                    description: 'Entry on archived account',
+                }),
+            })
+            const json = await res.json()
+
+            expect(res.status).toBe(400)
+            expect(json.status).toBe('error')
+            expect(json.message).toContain('archived')
+        })
+
+        it('should accept new ledger entries after restoring an archived account', async () => {
+            const account = await prisma.account.create({
+                data: {
+                    code: '1000',
+                    name: 'Reactivated Account',
+                    archivedAt: new Date(),
+                },
+            })
+
+            // Restore account
+            const restoreRes = await fetch(`${baseUrl}/api/accounts/${account.id}/restore`, {
+                method: 'POST',
+            })
+            expect(restoreRes.status).toBe(200)
+
+            // Post entry
+            const res = await fetch(`${baseUrl}/api/accounts/${account.id}/entries`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    amount: 2500,
+                    description: 'Entry after restoration',
+                }),
+            })
+            const json = await res.json()
+
+            expect(res.status).toBe(201)
+            expect(json.status).toBe('success')
+            expect(json.data.amount).toBe(2500)
+        })
     })
 
     describe('GET /api/accounts/:id/entries', () => {
@@ -282,6 +337,88 @@ describe('Ledger Entry API', () => {
                 code: '1200',
                 name: 'Receivables',
             })
+        })
+
+        it('should preserve and display historical entries for archived accounts and their parent aggregation', async () => {
+            const parent = await prisma.account.create({
+                data: {
+                    code: '1000',
+                    name: 'Assets',
+                },
+            })
+
+            const child = await prisma.account.create({
+                data: {
+                    code: '1100',
+                    name: 'Archived Branch',
+                    parentId: parent.id,
+                    archivedAt: new Date(),
+                },
+            })
+
+            const entry = await prisma.ledgerEntry.create({
+                data: {
+                    accountId: child.id,
+                    amount: 8000,
+                    description: 'Historical equipment purchase',
+                },
+            })
+
+            // Query child entries directly
+            const childEntriesRes = await fetch(`${baseUrl}/api/accounts/${child.id}/entries`)
+            const childJson = await childEntriesRes.json()
+            expect(childEntriesRes.status).toBe(200)
+            expect(childJson.data).toHaveLength(1)
+            expect(childJson.data[0].id).toBe(entry.id)
+
+            // Query parent entries
+            const parentEntriesRes = await fetch(`${baseUrl}/api/accounts/${parent.id}/entries`)
+            const parentJson = await parentEntriesRes.json()
+            expect(parentEntriesRes.status).toBe(200)
+            expect(parentJson.data).toHaveLength(1)
+            expect(parentJson.data[0].id).toBe(entry.id)
+            expect(parentJson.data[0].account.id).toBe(child.id)
+        })
+
+        it('should dynamically update parent transaction histories when an account is moved', async () => {
+            const parentA = await prisma.account.create({
+                data: { code: '1000', name: 'Division A' },
+            })
+            const parentB = await prisma.account.create({
+                data: { code: '2000', name: 'Division B' },
+            })
+            const child = await prisma.account.create({
+                data: { code: '1100', name: 'Operations Cash', parentId: parentA.id },
+            })
+
+            await prisma.ledgerEntry.create({
+                data: {
+                    accountId: child.id,
+                    amount: 5000,
+                    description: 'Operations float',
+                },
+            })
+
+            // Initially parent A has 1 entry, parent B has 0 entries
+            const aBefore = await (await fetch(`${baseUrl}/api/accounts/${parentA.id}/entries`)).json()
+            const bBefore = await (await fetch(`${baseUrl}/api/accounts/${parentB.id}/entries`)).json()
+            expect(aBefore.data).toHaveLength(1)
+            expect(bBefore.data).toHaveLength(0)
+
+            // Move child from parent A to parent B
+            const moveRes = await fetch(`${baseUrl}/api/accounts/${child.id}/move`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ parentId: parentB.id }),
+            })
+            expect(moveRes.status).toBe(200)
+
+            // Now parent A has 0 entries, parent B has 1 entry
+            const aAfter = await (await fetch(`${baseUrl}/api/accounts/${parentA.id}/entries`)).json()
+            const bAfter = await (await fetch(`${baseUrl}/api/accounts/${parentB.id}/entries`)).json()
+            expect(aAfter.data).toHaveLength(0)
+            expect(bAfter.data).toHaveLength(1)
+            expect(bAfter.data[0].account.id).toBe(child.id)
         })
 
         it('should return 404 when retrieving entries for non-existent account', async () => {

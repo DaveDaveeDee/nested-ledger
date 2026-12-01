@@ -13,6 +13,7 @@ export const LedgerEntryForm: React.FC<LedgerEntryFormProps> = ({
     onEntryCreated,
 }) => {
     const isLeaf = account.subAccounts.length === 0
+    const isArchived = Boolean(account.archivedAt)
     const [amountStr, setAmountStr] = useState('')
     const [description, setDescription] = useState('')
     const [submitting, setSubmitting] = useState(false)
@@ -22,7 +23,7 @@ export const LedgerEntryForm: React.FC<LedgerEntryFormProps> = ({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (submitting || !isLeaf) return
+        if (submitting || !isLeaf || isArchived) return
 
         setClientError(null)
         setApiError(null)
@@ -63,6 +64,19 @@ export const LedgerEntryForm: React.FC<LedgerEntryFormProps> = ({
         } finally {
             setSubmitting(false)
         }
+    }
+
+    if (isArchived) {
+        return (
+            <div className="card ledger-form-card">
+                <div className="card-header">
+                    <h3>New Ledger Entry</h3>
+                </div>
+                <div className="alert alert-info">
+                    <strong>Archived Account:</strong> This account is archived and cannot accept new ledger entries. Restore the account to record new transactions.
+                </div>
+            </div>
+        )
     }
 
     if (!isLeaf) {
