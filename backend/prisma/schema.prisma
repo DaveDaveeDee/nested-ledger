@@ -1,12 +1,32 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")
+}
+
+model Account {
+  id        String        @id @default(cuid())
+  code      String        @unique
+  name      String
+  parentId  String?
+  parent    Account?      @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Account[]     @relation("AccountHierarchy")
+  entries   LedgerEntry[]
+  createdAt DateTime      @default(now())
+
+  @@index([parentId])
+}
+
+model LedgerEntry {
+  id          String   @id @default(cuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  amount      Int
+  description String
+  createdAt   DateTime @default(now())
+
+  @@index([accountId, createdAt])
 }
