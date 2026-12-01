@@ -7,10 +7,11 @@ Nested Ledger is a full-stack hierarchical accounting application designed to ma
 ## Features
 
 - **Hierarchical Chart of Accounts**: Tree structure supporting arbitrary depth with parent and leaf accounts.
-- **Dynamic Balance Aggregation**: Balances are computed on-the-fly from immutable ledger entries (single source of truth). Parent account balances automatically sum all descendant sub-account balances.
-- **Leaf-Only Entry Posting**: Ledger entries can only be posted to leaf accounts (accounts without sub-accounts).
-- **Exact Monetary Precision**: All monetary values are processed and stored as integer öre (1 SEK = 100 öre) to prevent floating-point rounding errors.
-- **Responsive Web Interface**: Interactive account tree with branch expand/collapse, visual distinction between parent and leaf accounts, negative balance highlighting, account creation modal, ledger entry submission, and entry history log.
+- **Dynamic Balance Aggregation**: Balances are computed on-the-fly from immutable ledger entries. Parent account balances automatically sum all descendant account balances.
+- **Leaf-Only Entry Posting**: Ledger entries can only be posted to leaf accounts (accounts without children).
+- **Exact Monetary Precision**: Monetary values are stored as integer öre (1 SEK = 100 öre) to prevent floating-point rounding errors.
+- **Account Management**: Supports account creation, archiving, restoring, and moving within the hierarchy.
+- **Responsive Web Interface**: Interactive account tree, account management, ledger entry submission, and transaction history.
 
 ---
 
@@ -27,25 +28,38 @@ Nested Ledger is a full-stack hierarchical accounting application designed to ma
   - Zod (request validation schemas)
   - Vitest + Supertest (integration testing)
 - **Architecture**:
-  - Clean layered backend: Routes → Validation Middleware → Controllers → Services → Prisma Client.
-  - Centralized error handling with typed application errors (`NotFoundError`, `BadRequestError`, `ConflictError`).
-  - Frontend services layer communicating via Vite API proxy (`/api`).
+  - Layered backend: Routes → Validation Middleware → Controllers → Services → Prisma Client.
+  - Centralized error handling with typed application errors.
+  - Frontend services layer communicating via the Vite API proxy (`/api`).
 
 ---
 
 ## Key Business Rules
 
 1. **Hierarchical Accounts**: Accounts can be created at the root level or nested under an existing parent account.
-2. **Leaf-Only Entries**: Entries can only be recorded on leaf accounts. If an account has children, entry posting is rejected with HTTP `400 Bad Request`.
-3. **Dynamic Balance Aggregation**: Balances are never persisted in the database. When retrieving accounts, balances are calculated dynamically from `LedgerEntry` records and aggregated up the hierarchy.
-4. **Integer Currency (Öre)**: All API endpoints and database records store monetary amounts as non-zero integer öre. The frontend accepts SEK input and converts it safely to öre.
-5. **Immutable Entries**: Ledger entries are append-only. No `PUT`, `PATCH`, or `DELETE` endpoints exist for ledger entries.
+2. **Leaf-Only Entries**: Entries can only be recorded on leaf accounts. Posting to an account with children is rejected with HTTP `400 Bad Request`.
+3. **Dynamic Balance Aggregation**: Balances are never persisted. They are calculated from ledger entries and aggregated through the account hierarchy.
+4. **Integer Currency (Öre)**: Monetary amounts are stored as non-zero integer öre. The frontend converts SEK input into öre.
+5. **Immutable Entries**: Ledger entries are append-only. They cannot be updated or deleted through the API.
+6. **Account Archiving**: Accounts can be archived and restored. Archiving preserves historical transactions but prevents new entries.
+7. **Account Moving**: Accounts can be moved within the hierarchy. Their descendants and ledger entries remain attached. Circular hierarchies are prevented.
+
+---
+
+## Design Decisions & Trade-offs
+
+- **Integer minor units instead of floating-point numbers**: Avoids precision errors in financial calculations. The alternative was storing decimal values, which can introduce rounding issues.
+- **Dynamic balances instead of stored balances**: Ledger entries remain the single source of truth. This avoids inconsistencies between transactions and cached account balances.
+- **Leaf-only posting instead of allowing parent transactions**: Prevents ambiguity and double-counting when calculating hierarchical balances.
+- **SQLite instead of PostgreSQL**: Keeps local setup simple and is sufficient for the scope of this assignment. PostgreSQL would be a better option for a larger production system with concurrent users.
+- **Archiving instead of deleting accounts**: Preserves financial history and maintains referential integrity.
+- **Simple layered architecture instead of additional frameworks or services**: Keeps the application understandable and avoids unnecessary complexity for the project scope.
 
 ---
 
 ## Prerequisites
 
-- **Node.js**: v22.x or later (recommended)
+- **Node.js**: v22.x or later
 - **npm**: v10.x or later
 
 ---
@@ -55,11 +69,11 @@ Nested Ledger is a full-stack hierarchical accounting application designed to ma
 ### 1. Clone the repository and install dependencies
 
 ```bash
-# Install backend dependencies
+# Backend
 cd backend
 npm ci
 
-# Install frontend dependencies
+# Frontend
 cd ../frontend
 npm ci
 ```
@@ -73,7 +87,7 @@ cd backend
 cp .env.example .env
 ```
 
-`backend/.env`:
+Configure `backend/.env`:
 
 ```env
 DATABASE_URL="file:./dev.db"
@@ -82,19 +96,16 @@ PORT=3001
 
 The SQLite database is created at `backend/prisma/dev.db`, relative to the Prisma schema location.
 
-### 3. Database Migration & Prisma Generation
+### 3. Database Setup
 
 From the `backend/` directory:
 
 ```bash
-# Generate Prisma Client
 npx prisma generate
-
-# Apply migrations
 npx prisma migrate dev
 ```
 
-*(Optional: Use `npm run db:studio` to inspect the SQLite database using Prisma Studio).*
+Optional: Run `npm run db:studio` to inspect the database using Prisma Studio.
 
 ---
 
@@ -108,7 +119,7 @@ From the `backend/` directory:
 npm run dev
 ```
 
-The backend server starts on `http://localhost:3001`.
+The backend starts at `http://localhost:3001`.
 
 ### Start the Frontend
 
@@ -118,35 +129,71 @@ From the `frontend/` directory in a separate terminal:
 npm run dev
 ```
 
-The frontend dev server starts on `http://localhost:5173` with API requests proxied to the backend.
+The frontend starts at `http://localhost:5173`, with API requests proxied to the backend.
 
 ---
 
-## Running Tests, Lint & Build
+## Verification
 
 ### Backend
 
 From the `backend/` directory:
 
 ```bash
-# Run backend integration tests
+# Initialize the separate test database when needed
+DATABASE_URL="file:./test.db" npx prisma db push
+
+# Run integration tests
 npm test
 
-# Typecheck / Build
+# Typecheck and build
 npm run build
 ```
+
+Tests use a separate SQLite database to prevent test runs from modifying development data.
 
 ### Frontend
 
 From the `frontend/` directory:
 
 ```bash
-# Lint frontend code
+# Lint
 npm run lint
 
-# Typecheck and build production bundle
+# Typecheck and production build
 npm run build
 ```
+
+The application was verified using backend integration tests, frontend linting, production builds, and manual testing of the main application flows.
+
+---
+
+## AI Usage
+
+AI tools were used as development assistance throughout the project.
+
+- Discussed architecture, data modelling, and implementation approaches.
+- Assisted with debugging and identifying potential edge cases.
+- Helped develop test cases and review implementation choices.
+- Assisted with documentation and explanations of technical decisions.
+- Initial setup and scaffolding were implemented manually. As the project grew, JetBrains Junie inside IntelliJ IDEA was introduced as an AI coding assistant to accelerate routine implementation, while all architectural decisions, schema design, edge-case handling, and code reviews were directed and verified manually.
+
+AI-generated suggestions were not accepted automatically. They were reviewed against the project requirements and existing code. When suggestions introduced unnecessary complexity or did not fit the chosen architecture, they were adjusted or rejected. For example, the decision to calculate balances dynamically and use a separate test database was made to preserve data consistency and protect development data.
+
+The final implementation and technical decisions were reviewed and verified manually.
+
+---
+
+## Future Improvements
+
+Given more time, I would consider:
+
+- Adding pagination and filtering for large transaction histories.
+- Improving performance for very large account hierarchies.
+- Adding authentication and role-based permissions.
+- Adding more comprehensive end-to-end tests.
+- Supporting additional currencies and explicit currency handling.
+- Adding audit logging for account structure changes.
 
 ---
 
@@ -166,55 +213,19 @@ All endpoints return JSON responses. Successful responses use a common envelope:
 #### 1. Get All Accounts
 
 - **`GET /api/accounts`**
-- Returns all accounts in a flat list with their computed `balance` (in öre).
-
-**Response (HTTP 200):**
-
-```json
-{
-  "status": "success",
-  "data": [
-    {
-      "id": "cuid123",
-      "code": "1000",
-      "name": "Assets",
-      "parentId": null,
-      "balance": 150000,
-      "createdAt": "2026-12-01T10:00:00.000Z"
-    }
-  ]
-}
-```
+- Returns all accounts with their computed balances (in öre).
 
 #### 2. Get Account by ID
 
 - **`GET /api/accounts/:id`**
-- Returns a single account with its computed `balance`, parent, and children (each with calculated balances).
-
-**Response (HTTP 200):**
-
-```json
-{
-  "status": "success",
-  "data": {
-    "id": "cuid123",
-    "code": "1000",
-    "name": "Assets",
-    "parentId": null,
-    "balance": 150000,
-    "createdAt": "2026-12-01T10:00:00.000Z",
-    "parent": null,
-    "children": []
-  }
-}
-```
+- Returns an account with its computed balance, parent, and children.
 
 #### 3. Create Account
 
 - **`POST /api/accounts`**
 - Creates a new root or child account.
 
-**Request Body:**
+Example request:
 
 ```json
 {
@@ -224,54 +235,19 @@ All endpoints return JSON responses. Successful responses use a common envelope:
 }
 ```
 
-**Response (HTTP 201):**
-
-```json
-{
-  "status": "success",
-  "data": {
-    "id": "cuid456",
-    "code": "1910",
-    "name": "Cash",
-    "parentId": "cuid123",
-    "balance": 0,
-    "createdAt": "2026-12-01T10:05:00.000Z"
-  }
-}
-```
-
----
-
 ### Ledger Entries
 
 #### 1. Get Entries for Account
 
 - **`GET /api/accounts/:id/entries`**
-- Returns all ledger entries for the specified account in chronological order.
-
-**Response (HTTP 200):**
-
-```json
-{
-  "status": "success",
-  "data": [
-    {
-      "id": "entry123",
-      "accountId": "cuid456",
-      "amount": 25000,
-      "description": "Initial deposit",
-      "createdAt": "2026-12-01T10:10:00.000Z"
-    }
-  ]
-}
-```
+- Returns ledger entries belonging to the selected account and its descendants in chronological order.
 
 #### 2. Create Ledger Entry
 
 - **`POST /api/accounts/:id/entries`**
-- Records a new entry for a leaf account. Amount is in non-zero integer öre (positive or negative).
+- Records a new entry for a leaf account. Amounts must be non-zero integer öre and can be positive or negative.
 
-**Request Body:**
+Example request:
 
 ```json
 {
@@ -280,17 +256,3 @@ All endpoints return JSON responses. Successful responses use a common envelope:
 }
 ```
 
-**Response (HTTP 201):**
-
-```json
-{
-  "status": "success",
-  "data": {
-    "id": "entry124",
-    "accountId": "cuid456",
-    "amount": -5000,
-    "description": "Office supplies",
-    "createdAt": "2026-12-01T10:15:00.000Z"
-  }
-}
-```
