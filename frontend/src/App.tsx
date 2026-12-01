@@ -7,8 +7,8 @@ import { AccountTree } from './components/accounts/AccountTree'
 import { AccountHeader } from './components/accounts/AccountHeader'
 import { CreateAccountForm } from './components/accounts/CreateAccountForm'
 import { MoveAccountForm } from './components/accounts/MoveAccountForm'
-import { LedgerEntryForm } from './components/ledger/LedgerEntryForm'
-import { LedgerEntryList } from './components/ledger/LedgerEntryList'
+import { JournalEntryForm } from './components/journal/JournalEntryForm'
+import { JournalEntryList } from './components/journal/JournalEntryList'
 import './App.css'
 
 function App() {
@@ -137,12 +137,13 @@ function App() {
                                     onOpenMoveModal={() => setIsMoveModalOpen(true)}
                                     onAccountUpdated={handleAccountUpdated}
                                 />
-                                <LedgerEntryForm
+                                <JournalEntryForm
                                     key={`form-${selectedNode.id}`}
-                                    account={selectedNode}
+                                    accounts={accounts}
+                                    selectedAccount={selectedNode}
                                     onEntryCreated={handleEntryCreated}
                                 />
-                                <LedgerEntryList
+                                <JournalEntryList
                                     account={selectedNode}
                                     refreshTrigger={entriesRefreshTrigger}
                                 />
@@ -152,7 +153,7 @@ function App() {
                                 <div className="state-empty">
                                     <p className="empty-title">Select an Account</p>
                                     <p className="empty-subtitle">
-                                        Select an account from the tree to view its ledger entries and post new transactions.
+                                        Select an account from the tree to view its journal entries and post new verifications.
                                     </p>
                                 </div>
                             </div>

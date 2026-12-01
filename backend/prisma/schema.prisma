@@ -8,15 +8,16 @@ datasource db {
 }
 
 model Account {
-  id         String        @id @default(cuid())
-  code       String        @unique
-  name       String
-  parentId   String?
-  archivedAt DateTime?
-  parent     Account?      @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children   Account[]     @relation("AccountHierarchy")
-  entries    LedgerEntry[]
-  createdAt  DateTime      @default(now())
+  id           String        @id @default(cuid())
+  code         String        @unique
+  name         String
+  parentId     String?
+  archivedAt   DateTime?
+  parent       Account?      @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Account[]     @relation("AccountHierarchy")
+  entries      LedgerEntry[]
+  journalLines JournalLine[]
+  createdAt    DateTime      @default(now())
 
   @@index([parentId])
 }
@@ -30,4 +31,30 @@ model LedgerEntry {
   createdAt   DateTime @default(now())
 
   @@index([accountId, createdAt])
+}
+
+model JournalEntry {
+  id              String        @id @default(cuid())
+  description     String
+  transactionDate DateTime      @default(now())
+  createdAt       DateTime      @default(now())
+  lines           JournalLine[]
+}
+
+model JournalLine {
+  id             String          @id @default(cuid())
+  journalEntryId String
+  journalEntry   JournalEntry    @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
+  accountId      String
+  account        Account         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  amount         Int
+  type           JournalLineType
+
+  @@index([journalEntryId])
+  @@index([accountId])
+}
+
+enum JournalLineType {
+  DEBIT
+  CREDIT
 }

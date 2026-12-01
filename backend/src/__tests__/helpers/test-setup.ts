@@ -6,6 +6,8 @@ let server: Server | null = null
 let baseUrl = ''
 
 export const clearDatabase = async (): Promise<void> => {
+    await prisma.journalLine.deleteMany()
+    await prisma.journalEntry.deleteMany()
     await prisma.ledgerEntry.deleteMany()
     await prisma.account.updateMany({ data: { parentId: null } })
     await prisma.account.deleteMany()
