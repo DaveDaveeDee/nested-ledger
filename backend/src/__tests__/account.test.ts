@@ -1,16 +1,12 @@
-import { describe, it, expect, beforeEach, afterAll } from 'vitest'
-import app from '../app'
+import { describe, it, expect, beforeEach, beforeAll, afterAll } from 'vitest'
 import prisma from '../config/prisma'
-import { Server } from 'http'
+import { clearDatabase, startTestServer, stopTestServer } from './helpers/test-setup'
 
-let server: Server
 let baseUrl: string
 
-const clearDatabase = async () => {
-    await prisma.ledgerEntry.deleteMany()
-    await prisma.account.updateMany({ data: { parentId: null } })
-    await prisma.account.deleteMany()
-}
+beforeAll(async () => {
+    baseUrl = await startTestServer()
+})
 
 beforeEach(async () => {
     await clearDatabase()
@@ -19,25 +15,10 @@ beforeEach(async () => {
 afterAll(async () => {
     await clearDatabase()
     await prisma.$disconnect()
-    if (server) {
-        await new Promise((resolve) => server.close(resolve))
-    }
+    await stopTestServer()
 })
 
 describe('Account API', () => {
-    beforeEach(async () => {
-        if (!server) {
-            await new Promise<void>((resolve) => {
-                server = app.listen(0, () => {
-                    const address = server.address()
-                    if (address && typeof address === 'object') {
-                        baseUrl = `http://localhost:${address.port}`
-                    }
-                    resolve()
-                })
-            })
-        }
-    })
 
     describe('POST /api/accounts', () => {
         it('should create a root account successfully', async () => {

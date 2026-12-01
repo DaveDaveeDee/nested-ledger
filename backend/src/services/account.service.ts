@@ -1,5 +1,6 @@
 import prisma from '../config/prisma'
 import { NotFoundError, BadRequestError } from '../errors/app-error'
+import { calculateAllAccountBalances } from './balance.service'
 
 export interface CreateAccountInput {
     code: string
@@ -8,15 +9,27 @@ export interface CreateAccountInput {
 }
 
 export const getAllAccounts = async () => {
-    return prisma.account.findMany({
-        include: {
-            parent: true,
-            children: true,
-        },
-        orderBy: {
-            code: 'asc',
-        },
-    })
+    const [accounts, balanceMap] = await Promise.all([
+        prisma.account.findMany({
+            include: {
+                parent: true,
+                children: true,
+            },
+            orderBy: {
+                code: 'asc',
+            },
+        }),
+        calculateAllAccountBalances(),
+    ])
+
+    return accounts.map((account) => ({
+        ...account,
+        balance: balanceMap.get(account.id) ?? 0,
+        children: account.children.map((child) => ({
+            ...child,
+            balance: balanceMap.get(child.id) ?? 0,
+        })),
+    }))
 }
 
 export const getAccountById = async (id: string) => {
@@ -32,7 +45,16 @@ export const getAccountById = async (id: string) => {
         throw new NotFoundError(`Account with ID '${id}' not found`)
     }
 
-    return account
+    const balanceMap = await calculateAllAccountBalances()
+
+    return {
+        ...account,
+        balance: balanceMap.get(account.id) ?? 0,
+        children: account.children.map((child) => ({
+            ...child,
+            balance: balanceMap.get(child.id) ?? 0,
+        })),
+    }
 }
 
 export const createAccount = async (data: CreateAccountInput) => {
@@ -46,7 +68,7 @@ export const createAccount = async (data: CreateAccountInput) => {
         }
     }
 
-    return prisma.account.create({
+    const created = await prisma.account.create({
         data: {
             code: data.code,
             name: data.name,
@@ -57,4 +79,13 @@ export const createAccount = async (data: CreateAccountInput) => {
             children: true,
         },
     })
+
+    return {
+        ...created,
+        balance: 0,
+        children: created.children.map((child) => ({
+            ...child,
+            balance: 0,
+        })),
+    }
 }
