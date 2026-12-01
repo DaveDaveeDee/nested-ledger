@@ -211,6 +211,79 @@ describe('Ledger Entry API', () => {
             expect(json.data[1].amount).toBe(-200)
         })
 
+        it('should return entries from all descendant accounts with account details in chronological order', async () => {
+            const parent = await prisma.account.create({
+                data: {
+                    code: '1000',
+                    name: 'Assets',
+                },
+            })
+
+            const child = await prisma.account.create({
+                data: {
+                    code: '1100',
+                    name: 'Current assets',
+                    parentId: parent.id,
+                },
+            })
+
+            const grandchild = await prisma.account.create({
+                data: {
+                    code: '1110',
+                    name: 'Cash',
+                    parentId: child.id,
+                },
+            })
+
+            const anotherChild = await prisma.account.create({
+                data: {
+                    code: '1200',
+                    name: 'Receivables',
+                    parentId: parent.id,
+                },
+            })
+
+            const entry1 = await prisma.ledgerEntry.create({
+                data: {
+                    accountId: grandchild.id,
+                    amount: 1000,
+                    description: 'Cash deposit',
+                    createdAt: new Date('2026-01-01T10:00:00Z'),
+                },
+            })
+
+            const entry2 = await prisma.ledgerEntry.create({
+                data: {
+                    accountId: anotherChild.id,
+                    amount: -200,
+                    description: 'Customer payment',
+                    createdAt: new Date('2026-01-02T10:00:00Z'),
+                },
+            })
+
+            const res = await fetch(`${baseUrl}/api/accounts/${parent.id}/entries`)
+            const json = await res.json()
+
+            expect(res.status).toBe(200)
+            expect(json.status).toBe('success')
+            expect(json.data).toHaveLength(2)
+
+            expect(json.data[0].id).toBe(entry1.id)
+            expect(json.data[1].id).toBe(entry2.id)
+
+            expect(json.data[0].account).toMatchObject({
+                id: grandchild.id,
+                code: '1110',
+                name: 'Cash',
+            })
+
+            expect(json.data[1].account).toMatchObject({
+                id: anotherChild.id,
+                code: '1200',
+                name: 'Receivables',
+            })
+        })
+
         it('should return 404 when retrieving entries for non-existent account', async () => {
             const res = await fetch(`${baseUrl}/api/accounts/non-existent-id/entries`)
             const json = await res.json()
