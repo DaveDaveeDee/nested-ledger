@@ -10,8 +10,6 @@ jobs:
   backend:
     name: Backend Build & Test
     runs-on: ubuntu-latest
-    env:
-      DATABASE_URL: "file:./test.db"
     defaults:
       run:
         working-directory: ./backend
@@ -31,20 +29,16 @@ jobs:
         run: npm ci
 
       - name: Generate Prisma Client
-        run: npx prisma generate
+        run: DATABASE_URL="file:./test.db" npx prisma generate
 
       - name: Apply database migrations
-        env:
-          DATABASE_URL: "file:./test.db"
-        run: npx prisma migrate deploy
+        run: DATABASE_URL="file:./test.db" npx prisma migrate deploy
 
       - name: Typecheck
         run: npx tsc --noEmit
 
       - name: Run tests
-        env:
-          DATABASE_URL: "file:./test.db"
-        run: npx vitest run --passWithNoTests
+        run: DATABASE_URL="file:./test.db" npx vitest run --passWithNoTests
 
   frontend:
     name: Frontend Lint & Build
@@ -66,12 +60,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Create .env from .env.example
-        run: cp .env.example .env
-
-      - name: Generate Prisma Client
-        run: npx prisma generate
 
       - name: Lint
         run: npm run lint
