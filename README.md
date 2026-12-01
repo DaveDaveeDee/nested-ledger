@@ -176,11 +176,16 @@ AI tools were used as development assistance throughout the project.
 - Assisted with debugging and identifying potential edge cases.
 - Helped develop test cases and review implementation choices.
 - Assisted with documentation and explanations of technical decisions.
-- Initial setup and scaffolding were implemented manually. As the project grew, JetBrains Junie inside IntelliJ IDEA was introduced as an AI coding assistant to accelerate routine implementation, while all architectural decisions, schema design, edge-case handling, and code reviews were directed and verified manually.
+- Initial setup and scaffolding were implemented manually. As the project grew, JetBrains Junie inside IntelliJ IDEA was introduced as an AI coding assistant to accelerate routine implementation. Architectural decisions, schema design, edge-case handling, and code reviews remained under my direction.
 
-AI-generated suggestions were not accepted automatically. They were reviewed against the project requirements and existing code. When suggestions introduced unnecessary complexity or did not fit the chosen architecture, they were adjusted or rejected. For example, the decision to calculate balances dynamically and use a separate test database was made to preserve data consistency and protect development data.
+AI-generated suggestions were reviewed against the project requirements and existing code. Suggestions that introduced unnecessary complexity or did not fit the chosen architecture were adjusted or rejected.
 
-The final implementation and technical decisions were reviewed and verified manually.
+### Examples of AI-assisted decisions and corrections
+
+- **Account hierarchy:** AI initially suggested allowing transactions on parent accounts. I rejected this approach and kept the leaf-only posting rule, ensuring that parent accounts remain aggregation-only and preventing double-counting.
+- **Test database isolation:** An initial test configuration used the development database, causing test cleanup to delete existing development data. I corrected this by configuring a separate SQLite test database and verified that tests ran against it without affecting development data.
+
+AI suggestions were treated as proposals rather than instructions. I reviewed the resulting code, ran tests, and made the final implementation decisions myself.
 
 ---
 
