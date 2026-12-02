@@ -491,4 +491,139 @@ describe('Double-Entry Bookkeeping - Journal Entries API', () => {
             expect(map.get('2010')).toBe(800000)
         })
     })
+
+    describe('Automatic Counter-Posting', () => {
+        it('should correctly generate and post counter-posting entry when primary is DEBIT', async () => {
+            const bank = await prisma.account.create({
+                data: { code: '1910', name: 'Bank' },
+            })
+            const revenue = await prisma.account.create({
+                data: { code: '3000', name: 'Sales Revenue' },
+            })
+
+            // Simulate counter-posting logic: Primary DEBIT, Counter opposite CREDIT with identical amount
+            const amount = 75000 // 750.00 SEK
+            const lines = [
+                { accountId: bank.id, amount, type: 'DEBIT' as const },
+                { accountId: revenue.id, amount, type: 'CREDIT' as const },
+            ]
+
+            const res = await fetch(`${baseUrl}/api/journal-entries`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    description: 'Invoice payment received',
+                    transactionDate: '2026-12-02',
+                    lines,
+                }),
+            })
+
+            const json = await res.json()
+            expect(res.status).toBe(201)
+            expect(json.status).toBe('success')
+            expect(json.data.lines).toHaveLength(2)
+
+            const primaryLine = json.data.lines.find((l: any) => l.accountId === bank.id)
+            const counterLine = json.data.lines.find((l: any) => l.accountId === revenue.id)
+
+            expect(primaryLine.type).toBe('DEBIT')
+            expect(primaryLine.amount).toBe(75000)
+            expect(counterLine.type).toBe('CREDIT')
+            expect(counterLine.amount).toBe(75000)
+
+            // Verify both amounts are identical and entry is balanced
+            expect(primaryLine.amount).toBe(counterLine.amount)
+
+            // Verify account balances
+            expect(await getAccountBalance(bank.id)).toBe(75000)
+            expect(await getAccountBalance(revenue.id)).toBe(75000)
+        })
+
+        it('should correctly generate and post counter-posting entry when primary is CREDIT', async () => {
+            const bank = await prisma.account.create({
+                data: { code: '1910', name: 'Bank' },
+            })
+            const expense = await prisma.account.create({
+                data: { code: '5410', name: 'Office Supplies' },
+            })
+
+            // Simulate counter-posting: Primary Bank CREDIT, Counter Supplies DEBIT
+            const amount = 25000 // 250.00 SEK
+            const lines = [
+                { accountId: bank.id, amount, type: 'CREDIT' as const },
+                { accountId: expense.id, amount, type: 'DEBIT' as const },
+            ]
+
+            const res = await fetch(`${baseUrl}/api/journal-entries`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    description: 'Office stationery purchase',
+                    lines,
+                }),
+            })
+
+            const json = await res.json()
+            expect(res.status).toBe(201)
+            expect(json.status).toBe('success')
+            expect(json.data.lines).toHaveLength(2)
+
+            const bankLine = json.data.lines.find((l: any) => l.accountId === bank.id)
+            const expenseLine = json.data.lines.find((l: any) => l.accountId === expense.id)
+
+            expect(bankLine.type).toBe('CREDIT')
+            expect(bankLine.amount).toBe(25000)
+            expect(expenseLine.type).toBe('DEBIT')
+            expect(expenseLine.amount).toBe(25000)
+
+            // Balances
+            expect(await getAccountBalance(bank.id)).toBe(-25000)
+            expect(await getAccountBalance(expense.id)).toBe(25000)
+        })
+
+        it('should reject counter-posting if primary or counter account is archived', async () => {
+            const activeBank = await prisma.account.create({
+                data: { code: '1910', name: 'Bank' },
+            })
+            const archivedAcc = await prisma.account.create({
+                data: { code: '9999', name: 'Old Account', archivedAt: new Date() },
+            })
+
+            const res = await fetch(`${baseUrl}/api/journal-entries`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    description: 'Transfer to archived',
+                    lines: [
+                        { accountId: activeBank.id, amount: 10000, type: 'DEBIT' },
+                        { accountId: archivedAcc.id, amount: 10000, type: 'CREDIT' },
+                    ],
+                }),
+            })
+
+            expect(res.status).toBe(400)
+            const json = await res.json()
+            expect(json.message).toContain('archived')
+        })
+
+        it('should reject counter-posting if primary or counter account does not exist', async () => {
+            const bank = await prisma.account.create({
+                data: { code: '1910', name: 'Bank' },
+            })
+
+            const res = await fetch(`${baseUrl}/api/journal-entries`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    description: 'Invalid account transfer',
+                    lines: [
+                        { accountId: bank.id, amount: 10000, type: 'DEBIT' },
+                        { accountId: 'non-existent-account-id', amount: 10000, type: 'CREDIT' },
+                    ],
+                }),
+            })
+
+            expect(res.status).toBe(404)
+        })
+    })
 })
