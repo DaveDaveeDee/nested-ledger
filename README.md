@@ -11,7 +11,10 @@ Nested Ledger is a full-stack hierarchical accounting application designed to ma
 - **Leaf-Only Entry Posting**: Ledger entries can only be posted to leaf accounts (accounts without children).
 - **Exact Monetary Precision**: Monetary values are stored as integer öre (1 SEK = 100 öre) to prevent floating-point rounding errors.
 - **Account Management**: Supports account creation, archiving, restoring, and moving within the hierarchy.
-- **Responsive Web Interface**: Interactive account tree, account management, ledger entry submission, and transaction history.
+- **Double-Entry Bookkeeping**: Journal entries consist of debit and credit lines that must balance.
+- **Automatic Counter-Posting**: Automatically generates a corresponding journal line on a counter-account with the opposite debit/credit type and identical amount.
+- **Manual Journal Entries**: Supports journal entries involving multiple accounts and manually defined journal lines.
+- **Responsive Web Interface**: Interactive account tree, account management, ledger entry submission, journal entry creation, and transaction history.
 
 ---
 
@@ -43,6 +46,9 @@ Nested Ledger is a full-stack hierarchical accounting application designed to ma
 5. **Immutable Entries**: Ledger entries are append-only. They cannot be updated or deleted through the API.
 6. **Account Archiving**: Accounts can be archived and restored. Archiving preserves historical transactions but prevents new entries.
 7. **Account Moving**: Accounts can be moved within the hierarchy. Their descendants and ledger entries remain attached. Circular hierarchies are prevented.
+8. **Balanced Journal Entries**: Every journal entry must contain at least two lines, with total debits equal to total credits.
+9. **Automatic Counter-Posting**: In the simplified transaction form, selecting a primary account, counter-account, amount, and debit/credit direction automatically generates the corresponding opposite journal line.
+10. **Journal Entry Validation**: Journal entries cannot be posted to archived accounts or accounts with children. Journal entries are created atomically to prevent partially recorded transactions.
 
 ---
 
@@ -54,6 +60,7 @@ Nested Ledger is a full-stack hierarchical accounting application designed to ma
 - **SQLite instead of PostgreSQL**: Keeps local setup simple and is sufficient for the scope of this assignment. PostgreSQL would be a better option for a larger production system with concurrent users.
 - **Archiving instead of deleting accounts**: Preserves financial history and maintains referential integrity.
 - **Simple layered architecture instead of additional frameworks or services**: Keeps the application understandable and avoids unnecessary complexity for the project scope.
+- **Automatic counter-posting using the existing journal entry API**: Reuses the double-entry validation and transaction handling rather than introducing a separate accounting workflow. The alternative was requiring users to enter both debit and credit lines manually for every transaction.
 
 ---
 
@@ -157,6 +164,9 @@ Tests use a separate SQLite database to prevent test runs from modifying develop
 From the `frontend/` directory:
 
 ```bash
+# Run unit tests
+npm test
+
 # Lint
 npm run lint
 
@@ -164,7 +174,7 @@ npm run lint
 npm run build
 ```
 
-The application was verified using backend integration tests, frontend linting, production builds, and manual testing of the main application flows.
+The application was verified using backend integration tests, frontend unit tests, frontend linting, production builds, and manual testing of the main application flows, including both automatic counter-posting and manual journal entry creation.
 
 ---
 
@@ -192,13 +202,15 @@ AI suggestions were treated as proposals rather than instructions. I reviewed th
 ## Future Improvements
 
 Given more time, I would consider:
-
-- Adding pagination and filtering for large transaction histories.
-- Improving performance for very large account hierarchies.
-- Adding authentication and role-based permissions.
-- Adding more comprehensive end-to-end tests.
-- Supporting additional currencies and explicit currency handling.
-- Adding audit logging for account structure changes.
+- **General Ledger Integration**: Connect journal entries directly to a general ledger, automatically posting transactions to the appropriate accounts and maintaining an up-to-date ledger.
+- **Automated Financial Statements**: Generate balance sheets and income statements directly from general ledger data, reducing manual reconciliation and reporting.
+- **End-to-End Accounting Automation**: Automate the workflow from transaction registration and journal posting to general ledger updates and financial statement generation.
+- **Adding pagination** and filtering for large transaction histories.
+- **Improving performance** for very large account hierarchies.
+- **Adding authentication** and role-based permissions.
+- Adding more **comprehensive end-to-end tests**.
+- **Supporting** additional currencies and explicit currency handling.
+- **Adding audit logging** for account structure changes.
 
 ---
 
@@ -261,3 +273,39 @@ Example request:
 }
 ```
 
+### Journal Entries
+
+#### 1. Get Journal Entries
+
+- **`GET /api/journal-entries`**
+- Returns journal entries with their associated debit and credit lines.
+
+#### 2. Create Journal Entry
+
+- **`POST /api/journal-entries`**
+- Creates a balanced journal entry containing at least two lines.
+- Total debit amounts must equal total credit amounts.
+- All accounts must exist, be active, and be leaf accounts.
+
+Automatic counter-posting uses this same endpoint. The frontend generates the corresponding opposite journal line before submitting the entry.
+
+Example request:
+
+```json
+{
+  "description": "Transfer between accounts",
+  "date": "2026-12-02",
+  "lines": [
+    {
+      "accountId": "account-id-1",
+      "type": "DEBIT",
+      "amount": 10000
+    },
+    {
+      "accountId": "account-id-2",
+      "type": "CREDIT",
+      "amount": 10000
+    }
+  ]
+}
+```
